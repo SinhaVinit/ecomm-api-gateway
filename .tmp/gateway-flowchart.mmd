@@ -1,0 +1,28 @@
+flowchart LR
+    Client[Client / Browser / Postman] -->|HTTP request| Gateway[Spring Cloud Gateway<br/>port 8200]
+    Gateway --> Filter[JwtAuthenticationFilter<br/>Global Filter]
+
+    Filter -->|OPTIONS or /api/auth/**| Skip[Skip auth check]
+    Skip --> Router[Route Matcher]
+
+    Filter -->|Other requests| TokenCheck{ACCESS_TOKEN cookie?}
+    TokenCheck -->|No| Error401[401 Unauthorized]
+    TokenCheck -->|Yes| Validator[GatewayJwtValidator]
+
+    Validator -->|Parse + validate JWT| Claims{Valid claims?}
+    Claims -->|No| Error401
+    Claims -->|Yes| Fingerprint{Fingerprint match?}
+    Fingerprint -->|No| Error403[403 Forbidden]
+    Fingerprint -->|Yes| Headers[Add headers<br/>X-User-Id / X-User-Role]
+
+    Headers --> Router
+
+    Router -->|/api/auth/**| AuthSvc[Auth Service<br/>localhost:8201]
+    Router -->|/api/products/**| ProductSvc[Product Service<br/>localhost:8202]
+
+    AuthSvc -->|Response| Gateway
+    ProductSvc -->|Response| Gateway
+    Gateway -->|HTTP response| Client
+
+    Error401 -->|Response| Gateway
+    Error403 -->|Response| Gateway
